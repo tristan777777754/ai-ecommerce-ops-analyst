@@ -31,8 +31,8 @@ Status:
 - No Lark Base was created by that failed import attempt.
 - Created Drive folder in root:
   - name: `AI E-commerce Ops Analyst`
-  - folder_token: `RbBdfI3vElN7nCdOGXdjhLySpec`
-  - url: `https://gjp09unafl8q.jp.larksuite.com/drive/folder/RbBdfI3vElN7nCdOGXdjhLySpec`
+  - folder_token: `YOUR_LARK_FOLDER_TOKEN`
+  - url: `https://gjp09unafl8q.jp.larksuite.com/drive/folder/YOUR_LARK_FOLDER_TOKEN`
 - Verified CSV-to-bitable import into that folder with the smallest source table:
   - source: `dataset/product_category_name_translation.csv`
   - imported Base name: `raw_category_translation`
@@ -47,8 +47,8 @@ Status:
   - size: 79.3 MB
 - Imported the full raw dataset into one Lark Base:
   - name: `AI E-commerce Ops Analyst - Raw Data`
-  - base_token: `TARLbZQYXaU1g7syARVjHYf4plc`
-  - url: `https://gjp09unafl8q.jp.larksuite.com/base/TARLbZQYXaU1g7syARVjHYf4plc`
+  - base_token: `YOUR_LARK_BASE_TOKEN`
+  - url: `https://gjp09unafl8q.jp.larksuite.com/base/YOUR_LARK_BASE_TOKEN`
   - import ticket: `7640745695749803543`
   - tables:
     - `raw_customers`: `tbl5VsqlbR6cO2dY`
@@ -68,8 +68,8 @@ Status:
   - size: 26.0 MB
 - Imported the analysis layer into one Lark Base:
   - name: `AI E-commerce Ops Analyst - Analysis Layer`
-  - base_token: `EXkPb3IaUapEgfsYMvKjYGdxpQe`
-  - url: `https://gjp09unafl8q.jp.larksuite.com/base/EXkPb3IaUapEgfsYMvKjYGdxpQe`
+  - base_token: `YOUR_LARK_BASE_TOKEN`
+  - url: `https://gjp09unafl8q.jp.larksuite.com/base/YOUR_LARK_BASE_TOKEN`
   - import ticket: `7640748402523541018`
   - tables:
     - `executive_summary`: `tbl7MypbBpP8NbLv`

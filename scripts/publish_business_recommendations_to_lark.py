@@ -13,9 +13,9 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 LARK = Path(os.environ.get("LARK_CLI", "/Users/tristan/.npm-global/bin/lark-cli"))
-BASE_TOKEN = os.environ.get("LARK_BASE_TOKEN", "NSswboSyUamlCVsrKyzjQLqWpze")
+BASE_TOKEN = os.environ.get("LARK_BASE_TOKEN", "").strip()
 TABLE_NAME = "business_recommendations"
-TABLE_ID = os.environ.get("LARK_BUSINESS_RECOMMENDATIONS_TABLE_ID", "")
+TABLE_ID = os.environ.get("LARK_BUSINESS_RECOMMENDATIONS_TABLE_ID", "").strip()
 BATCH_JSON = ROOT / "outputs" / "business_recommendations" / "business_recommendations_lark_batch.json"
 FORCE_REPUBLISH = os.environ.get("LARK_FORCE_REPUBLISH", "").lower() in {"1", "true", "yes"}
 
@@ -96,6 +96,20 @@ def run(args: list[str]) -> dict[str, Any]:
         print(json.dumps(parsed, ensure_ascii=False, indent=2))
         raise SystemExit(completed.returncode or 1)
     return parsed
+
+
+def validate_config() -> None:
+    missing = []
+    if not LARK.exists():
+        missing.append(f"LARK_CLI ({LARK})")
+    if not BASE_TOKEN:
+        missing.append("LARK_BASE_TOKEN")
+    if missing:
+        raise SystemExit(
+            "Live Lark publishing is not configured. Missing: "
+            + ", ".join(missing)
+            + ". Set these env vars before running this script."
+        )
 
 
 def table_id_from_table(table: dict[str, Any]) -> str:
@@ -291,15 +305,14 @@ def create_records(table_id: str) -> int:
 
 
 def main() -> None:
+    validate_config()
     table_id = ensure_table()
     ensure_fields(table_id)
     created = create_records(table_id)
     print(f"created_records={created}")
-    print(f"base_token={BASE_TOKEN}")
+    print("base_token_configured=true")
     print(f"table_id={table_id}")
 
 
 if __name__ == "__main__":
-    if not LARK.exists():
-        raise SystemExit(f"lark-cli not found: {LARK}")
     sys.exit(main())

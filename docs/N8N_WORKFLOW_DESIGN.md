@@ -6,33 +6,35 @@ http://localhost:5678/home/workflows
 
 ## Purpose
 
-This document defines the n8n workflow design for the AI E-commerce Ops Analyst project.
+This document defines the optional n8n production-orchestration design for the AI E-commerce Ops Analyst project.
 
-The goal is not to replace the existing web UI chatbox. The existing `webui` already provides the assistant interface:
+The local portfolio demo no longer depends on n8n. The existing `webui` provides the agent interface, local recommendation state, local approval/rejection tools, follow-up task creation, and audit logging:
 
 ```text
 User question
-  -> webui /api/chat
-  -> assistant answers using ontology + BusinessRecommendation records
+  -> webui /api/chat or /api/recommendations/<id>/action
+  -> local agent tools update recommendation state
+  -> outputs/agent_state/action_audit_log.jsonl records the event
 ```
 
-n8n should act as the orchestration layer around the assistant:
+n8n should act as an optional orchestration layer around the local-first agent:
 
 ```text
 Dataset
   -> build Lark-ready analysis layer
   -> generate BusinessRecommendation records
+  -> local agent updates approval/task state
   -> optionally sync records to Lark Base
   -> webui assistant answers user questions from those records
-  -> n8n handles approval / status update / notifications / downstream actions
+  -> n8n handles production notifications or downstream action routing
 ```
 
 In simple terms:
 
 ```text
-webui = assistant and chat experience
-n8n = workflow orchestration and operational action layer
-Lark Base = shared analysis / recommendation tracking workspace
+webui = local tool-using agent, chat, state, and audit log
+n8n = optional production workflow orchestration
+Lark Base = optional shared analysis / recommendation tracking workspace
 ```
 
 ## Current Project Capabilities
@@ -44,6 +46,8 @@ The repository already includes:
 - Business recommendation generator under `scripts/build_business_recommendations.py`
 - Optional Lark publishing script under `scripts/publish_business_recommendations_to_lark.py`
 - Web chat assistant under `webui/server.py`
+- Local agent tools under `webui/agent_tools.py`
+- Local state and audit files under `outputs/agent_state/`
 - Assistant context loaded from:
   - `agent/ecommerce_ops_analyst_system_prompt.md`
   - `ontology/actions.yml`
@@ -57,6 +61,22 @@ The local assistant endpoint is:
 
 ```text
 POST http://127.0.0.1:8787/api/chat
+```
+
+The local agent action endpoint is:
+
+```text
+POST http://127.0.0.1:8787/api/recommendations/<recommendation_id>/action
+```
+
+Example local action body:
+
+```json
+{
+  "action": "approve",
+  "actor": "operator",
+  "comment": "Approved for follow-up."
+}
 ```
 
 If n8n runs in Docker, use:
@@ -160,7 +180,7 @@ Fields:
   "dataset_source": "local_dataset",
   "project_root": "/Users/tristan/AI E-commerce Ops Analyst",
   "lark_cli": "/Users/tristan/.npm-global/bin/lark-cli",
-  "lark_folder_token": "RbBdfI3vElN7nCdOGXdjhLySpec"
+  "lark_folder_token": "YOUR_LARK_FOLDER_TOKEN"
 }
 ```
 
@@ -183,7 +203,7 @@ outputs/lark_import_staging/olist_raw_tables_for_lark_base.xlsx
 Command:
 
 ```bash
-cd "/Users/tristan/AI E-commerce Ops Analyst" && /Users/tristan/.npm-global/bin/lark-cli drive +import --type bitable --file outputs/lark_import_staging/olist_raw_tables_for_lark_base.xlsx --name "AI E-commerce Ops Analyst - Raw Data {{$json.run_id}}" --folder-token RbBdfI3vElN7nCdOGXdjhLySpec --as user
+cd "/Users/tristan/AI E-commerce Ops Analyst" && /Users/tristan/.npm-global/bin/lark-cli drive +import --type bitable --file outputs/lark_import_staging/olist_raw_tables_for_lark_base.xlsx --name "AI E-commerce Ops Analyst - Raw Data {{$json.run_id}}" --folder-token YOUR_LARK_FOLDER_TOKEN --as user
 ```
 
 Expected result:
@@ -196,13 +216,13 @@ The import result returns a Base URL / token and an import ticket.
 Known existing raw-data Base:
 
 ```text
-https://gjp09unafl8q.jp.larksuite.com/base/TARLbZQYXaU1g7syARVjHYf4plc
+https://gjp09unafl8q.jp.larksuite.com/base/YOUR_LARK_BASE_TOKEN
 ```
 
 Latest Workflow 1 raw-data Base:
 
 ```text
-https://gjp09unafl8q.jp.larksuite.com/base/DVQabiT22adhQnsSBjijlJySpHc
+https://gjp09unafl8q.jp.larksuite.com/base/YOUR_LARK_BASE_TOKEN
 ```
 
 #### 5. Execute Command: Build Analysis Workbook
@@ -224,7 +244,7 @@ outputs/lark_import_staging/olist_analysis_layer_for_lark_base.xlsx
 Command:
 
 ```bash
-cd "/Users/tristan/AI E-commerce Ops Analyst" && /Users/tristan/.npm-global/bin/lark-cli drive +import --type bitable --file outputs/lark_import_staging/olist_analysis_layer_compact_for_lark_base.xlsx --name "AI E-commerce Ops Analyst - Analysis Layer {{$json.run_id}}" --folder-token RbBdfI3vElN7nCdOGXdjhLySpec --as user
+cd "/Users/tristan/AI E-commerce Ops Analyst" && /Users/tristan/.npm-global/bin/lark-cli drive +import --type bitable --file outputs/lark_import_staging/olist_analysis_layer_compact_for_lark_base.xlsx --name "AI E-commerce Ops Analyst - Analysis Layer {{$json.run_id}}" --folder-token YOUR_LARK_FOLDER_TOKEN --as user
 ```
 
 Expected result:
@@ -245,13 +265,13 @@ The compact Lark import workbook excludes oversized detail sheets such as full `
 Known existing analysis-layer Base:
 
 ```text
-https://gjp09unafl8q.jp.larksuite.com/base/EXkPb3IaUapEgfsYMvKjYGdxpQe
+https://gjp09unafl8q.jp.larksuite.com/base/YOUR_LARK_BASE_TOKEN
 ```
 
 Latest Workflow 1 analysis-layer Base:
 
 ```text
-https://gjp09unafl8q.jp.larksuite.com/base/NSswboSyUamlCVsrKyzjQLqWpze
+https://gjp09unafl8q.jp.larksuite.com/base/YOUR_LARK_BASE_TOKEN
 ```
 
 #### 7. Optional Execute Command: Refresh Views And Dashboard
@@ -302,8 +322,8 @@ Current implementation:
 ```text
 n8n workflow id: jTn8aUJ8YtoVK7Ic
 n8n URL: http://localhost:5678/workflow/jTn8aUJ8YtoVK7Ic
-analysis Base: https://gjp09unafl8q.jp.larksuite.com/base/NSswboSyUamlCVsrKyzjQLqWpze
-business_recommendations table id: tblX5L0laIRjYrwv
+analysis Base: https://gjp09unafl8q.jp.larksuite.com/base/YOUR_LARK_BASE_TOKEN
+business_recommendations table id: YOUR_LARK_TABLE_ID
 host runner: http://host.docker.internal:8788/run
 assistant API: http://host.docker.internal:8787/api/chat
 ```
@@ -317,7 +337,7 @@ Fields:
 ```json
 {
   "run_id": "manual_{{$now}}",
-  "analysis_base_token": "NSswboSyUamlCVsrKyzjQLqWpze",
+  "analysis_base_token": "YOUR_LARK_BASE_TOKEN",
   "business_recommendations_table": "business_recommendations",
   "runner_url": "http://host.docker.internal:8788",
   "assistant_url": "http://host.docker.internal:8787/api/chat"
@@ -443,9 +463,9 @@ created Lark records on rerun: 0
 
 ### Goal
 
-Let the assistant turn user intent into operational workflow actions.
+Let the local agent turn user intent into operational workflow actions, then optionally mirror approved actions into n8n for production routing.
 
-The webui remains the chatbox. n8n receives action requests only when the user wants to approve, reject, assign, or execute a recommendation workflow.
+The webui is now the local tool-using agent console. It can approve/reject recommendations and create local follow-up tasks without n8n. n8n receives action requests only when the user wants to route approved work into external notifications, task systems, or downstream business processes.
 
 ### Example User Flow
 
@@ -471,6 +491,17 @@ n8n:
   -> sends Lark notification
   -> returns success to webui
 ```
+
+### Local Agent To n8n Mapping
+
+| Local agent action | Local effect | Optional n8n webhook effect |
+|---|---|---|
+| `approve` | Set local status to `approved` and write audit event. | Update Lark Base status and notify owner. |
+| `reject` | Set local status to `rejected` and write audit event. | Update Lark Base status and close any pending route. |
+| `create_task` | Create local task record and write audit event. | Create Lark Task or send assignment message. |
+| `sync_to_lark` | Keep local status unchanged and write sync audit event. | Not needed; this action already syncs directly through Lark CLI. |
+
+The local audit log remains the portfolio demo source of truth. n8n should not be required to demonstrate the agent loop.
 
 ### n8n Nodes
 
@@ -639,8 +670,11 @@ Use this short explanation when presenting the system:
 ```text
 The chatbox is not the whole system. The chatbox is the interface.
 
-n8n runs the operational pipeline behind it:
-it rebuilds the analysis layer from the dataset, generates BusinessRecommendation records, syncs them to the operating workspace, and later handles approval or task-routing actions.
+The local web UI is a tool-using agent console:
+it answers from BusinessRecommendation memory, updates local approval state, creates follow-up tasks, and writes an audit log.
 
-The assistant answers from this recommendation memory, so the user gets grounded operational advice instead of generic chatbot output.
+n8n is an optional production adapter:
+it can rebuild the analysis layer, sync records to the operating workspace, and route approved recommendations to notifications or task systems.
+
+The important design choice is local-first reproducibility with external-system adapters, so the portfolio demo works without private credentials.
 ```

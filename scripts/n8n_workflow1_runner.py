@@ -13,7 +13,7 @@ from openpyxl import Workbook, load_workbook
 
 ROOT = Path("/Users/tristan/AI E-commerce Ops Analyst")
 LARK_CLI = Path(os.environ.get("LARK_CLI", "/Users/tristan/.npm-global/bin/lark-cli"))
-FOLDER_TOKEN = "RbBdfI3vElN7nCdOGXdjhLySpec"
+FOLDER_TOKEN = os.environ.get("LARK_FOLDER_TOKEN", "").strip()
 RAW_WORKBOOK = "outputs/lark_import_staging/olist_raw_tables_for_lark_base.xlsx"
 ANALYSIS_WORKBOOK_FULL = "outputs/lark_import_staging/olist_analysis_layer_for_lark_base.xlsx"
 ANALYSIS_WORKBOOK = "outputs/lark_import_staging/olist_analysis_layer_compact_for_lark_base.xlsx"
@@ -104,6 +104,8 @@ def command_for(step: str, run_id: str) -> list[str]:
     if step == "build_raw":
         return [sys.executable, "scripts/build_lark_import_workbook.py"]
     if step == "import_raw":
+        if not FOLDER_TOKEN:
+            raise RuntimeError("LARK_FOLDER_TOKEN is required for raw workbook import.")
         return [
             str(LARK_CLI),
             "drive",
@@ -122,6 +124,8 @@ def command_for(step: str, run_id: str) -> list[str]:
     if step == "build_analysis":
         return [sys.executable, "scripts/build_lark_analysis_workbook.py"]
     if step == "import_analysis":
+        if not FOLDER_TOKEN:
+            raise RuntimeError("LARK_FOLDER_TOKEN is required for analysis workbook import.")
         return [
             str(LARK_CLI),
             "drive",
