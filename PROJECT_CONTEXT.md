@@ -95,7 +95,7 @@ This dataset is useful because it resembles a real marketplace business and has 
 The local dataset files are:
 
 - `olist_customers_dataset.csv`
-- `olist_geolocation_dataset.csv`
+- `olist_geolocation_dataset.csv` (optional in the local portfolio checkout)
 - `olist_order_items_dataset.csv`
 - `olist_order_payments_dataset.csv`
 - `olist_order_reviews_dataset.csv`

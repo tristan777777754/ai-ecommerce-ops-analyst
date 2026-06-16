@@ -54,6 +54,9 @@ def main() -> None:
     print(f"Writing {OUT_FILE}")
     for sheet_name, filename in TABLES:
         csv_path = DATASET / filename
+        if not csv_path.exists():
+            print(f"{sheet_name}: skipped missing optional source file {filename}")
+            continue
         rows = append_csv_to_sheet(workbook, sheet_name, csv_path)
         print(f"{sheet_name}: {rows:,} rows including header")
 

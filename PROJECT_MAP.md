@@ -1,8 +1,8 @@
 # Project Map
 
-This project is an agent-operated prototype for an AI e-commerce operations analyst.
+This project is a v1 local-first, tool-using AI agent workflow for an e-commerce operations analyst.
 
-The intended workflow follows the reference video more closely than a local Python analytics project. The first milestone is not to generate more local reports. The first milestone is to let an AI agent use Lark CLI / Lark Base as the working environment for multi-dimensional analysis.
+The project now has a concrete local agent loop: generated `BusinessRecommendation` records become action memory, the chat/API layer can call local tools, an operator can approve or reject proposed actions, follow-up tasks can be created, and every state change is written to an audit log. Lark Base and n8n remain optional production adapters.
 
 ## Core Direction
 
@@ -45,8 +45,9 @@ ontology design
     - BusinessRecommendation records
         ↓
 operational layer
-  the agent can answer, recommend, ask for approval, and eventually trigger
-  Lark cards or approved workflow actions
+  the agent can answer, recommend, ask for approval, update local workflow
+  state, create follow-up tasks, write audit events, and optionally sync to
+  Lark or n8n
 ```
 
 In short:
@@ -56,18 +57,19 @@ Dataset comes first.
 Agent 1 uses Lark CLI to build the multi-dimensional analysis layer.
 That analysis layer is not ontology yet.
 Agent 2 uses the Palantir / AIP wiki to turn analysis into ontology.
-The ontology then drives recommendations, approvals, and actions.
+The ontology then drives recommendations, local approval state, tasks, audit events, and optional external workflow sync.
 ```
 
 ## Mental Model
 
-There are three different knowledge layers in this project:
+There are four different knowledge layers in this project:
 
 - `dataset/` is the raw operational data layer.
-- Lark Base is the intended multi-dimensional analysis workspace operated by the AI agent.
+- The generated analysis and recommendation outputs are the deterministic signal layer.
 - `wiki/palantir-aip/` is the methodology layer that teaches the ontology agent how Palantir-style AIP, AI FDE, ontology, logic, actions, and evals work.
+- `outputs/agent_state/` is the mutable local agent workflow state and audit trail.
 
-The `ontology/` folder is a draft target model for the later ontology stage. It should not be treated as the first step. It becomes useful after the Lark Base analysis layer exists.
+Lark Base is still supported as a shared analysis workspace, but it is not required to run the local portfolio demo.
 
 ## Current Folders
 
@@ -78,7 +80,7 @@ Raw Olist Brazilian E-Commerce Public Dataset files.
 These are the source-of-truth input tables:
 
 - `olist_customers_dataset.csv`
-- `olist_geolocation_dataset.csv`
+- `olist_geolocation_dataset.csv` (optional in the local portfolio checkout)
 - `olist_order_items_dataset.csv`
 - `olist_order_payments_dataset.csv`
 - `olist_order_reviews_dataset.csv`
@@ -180,18 +182,19 @@ The local Python analysis scripts may be useful as reference for metric definiti
 
 ### `webui/`
 
-Simple local web UI for the ontology-aware AI analyst.
+Local web UI and API server for the tool-using AI agent.
 
 Current files:
 
-- `webui/server.py`: local Python server that calls the OpenAI Responses API.
-- `webui/static/index.html`: operator-facing chat UI.
+- `webui/agent_tools.py`: local tools for recommendation lookup, approval, rejection, task creation, audit reads, and optional Lark sync.
+- `webui/server.py`: local Python server with chat routing, recommendation APIs, local tool calls, and optional OpenAI Responses API support.
+- `webui/static/index.html`: operator-facing agent console with chat, recommendation state, action buttons, and audit log.
 - `webui/static/styles.css`: UI styling.
 - `webui/static/app.js`: browser chat behavior.
 - `webui/.env.example`: local environment template for `OPENAI_API_KEY`, `OPENAI_MODEL`, and `PORT`.
 - `webui/README.md`: run instructions.
 
-The UI reads the local ontology prompt, recommendation artifacts, and action rules, then sends them to the OpenAI API so the analyst can answer questions like "What should I do this week?" using the `BusinessRecommendation` action layer.
+The UI reads the local ontology prompt, recommendation artifacts, action rules, local state, and audit log. Explicit commands like `Approve REC-0001`, `Create a task for REC-0001`, and `Show audit log` run through local tools even when no OpenAI API key is configured.
 
 ### `notes/`
 
@@ -210,41 +213,20 @@ This project currently has:
 
 - Raw Olist e-commerce data.
 - Local Palantir / AIP learning context.
-- Draft ontology definitions.
+- Ontology definitions for objects, links, actions, evidence, and guardrails.
 - Reference schema and AIP blueprint documents.
-- Legacy local scripts that can be used as metric references.
+- Deterministic analysis and recommendation builders.
+- Local agent tools for lookup, approval, rejection, task creation, audit reads, and optional Lark sync.
+- A web UI showing chat, recommendation state, action buttons, and audit trail.
 
 ## What This Project Should Do Next
 
-The next step should be:
+The next step is to keep hardening the optional production adapters:
 
-```text
-raw dataset
-  -> AI Agent 1
-  -> Lark CLI / Lark Base
-  -> multi-dimensional analysis workspace
-```
-
-The first Lark Base workspace should include:
-
-- raw source tables
-- joined order facts
-- customer RFM analysis
-- product/category revenue analysis
-- seller performance analysis
-- delivery delay analysis
-- review dissatisfaction analysis
-- summary dashboards or views
-
-After that checkpoint, the second stage should begin:
-
-```text
-Lark Base analysis workspace
-  -> AI Agent 2 reads Palantir / AIP wiki
-  -> ontology objects, links, metrics, actions
-  -> BusinessRecommendation records
-  -> approval and execution workflow
-```
+- Keep live Lark sync env-only and validate credentials before any real write.
+- Use the mock n8n webhook and CLI demo runner to prove approved recommendations can route outward.
+- Add lifecycle states such as `expired` and future downstream `executed` events.
+- Add broader evals for refusal behavior, evidence completeness, audit coverage, and multi-user edge cases.
 
 ## Current Boundary
 
@@ -256,4 +238,4 @@ This project should not be positioned as:
 
 It should be positioned as:
 
-> An AI-agent-operated e-commerce analysis and ontology workflow where Lark CLI creates the multi-dimensional analysis layer, and Palantir / AIP methodology turns that analysis into business objects, relationships, recommendations, and actions.
+> A local-first, tool-using AI operations agent that turns marketplace data into ontology-grounded recommendations, asks for human approval, updates workflow state, creates follow-up tasks, and writes an auditable action log, with optional Lark/n8n adapters for production orchestration.

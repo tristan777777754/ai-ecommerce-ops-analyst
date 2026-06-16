@@ -11,7 +11,7 @@
       <aside class="sidebar">
         <div class="brand">
           <div>
-            <p class="eyebrow">Ontology Analyst</p>
+            <p class="eyebrow">Tool-Using Agent</p>
             <h1>E-commerce Ops Analyst</h1>
           </div>
           <div id="statusDot" class="status-dot" title="API status"></div>
@@ -20,26 +20,36 @@
         <section class="panel">
           <h2>Weekly Focus</h2>
           <div class="kpi-grid">
-            <div><span>Recommendations</span><strong>94</strong></div>
-            <div><span>Status</span><strong>Proposed</strong></div>
-            <div><span>Top segment</span><strong>14,771</strong></div>
-            <div><span>Action layer</span><strong>Ready</strong></div>
+            <div><span>Recommendations</span><strong id="kpiTotal">--</strong></div>
+            <div><span>Proposed</span><strong id="kpiProposed">--</strong></div>
+            <div><span>Approved</span><strong id="kpiApproved">--</strong></div>
+            <div><span>Rejected</span><strong id="kpiRejected">--</strong></div>
+            <div><span>Lark Synced</span><strong id="kpiSynced">--</strong></div>
+            <div><span>n8n Routed</span><strong id="kpiN8nRouted">--</strong></div>
           </div>
         </section>
 
         <section class="panel">
           <h2>Ask These</h2>
-          <button class="prompt">What should I do this week?</button>
+          <button class="prompt">Review my recommendations and tell me what I should do next.</button>
+          <button class="prompt">Run an agent loop to decide my next best action.</button>
+          <button class="prompt">Prioritize my week.</button>
+          <button class="prompt">Which recommendations should I approve?</button>
           <button class="prompt">Which sellers should I investigate first?</button>
           <button class="prompt">Which customers should I win back?</button>
           <button class="prompt">Which categories should I promote?</button>
           <button class="prompt">Why did you recommend seller 1ca7077d890b907f89be8c954a02686a?</button>
+          <button class="prompt">Approve REC-0001</button>
+          <button class="prompt">Sync REC-0001 to Lark</button>
+          <button class="prompt">Route REC-0001 to n8n</button>
+          <button class="prompt">Create a task for REC-0001</button>
+          <button class="prompt">Show audit log</button>
           <button class="prompt">Can you execute these actions?</button>
         </section>
 
         <section class="panel compact">
           <h2>Sources</h2>
-          <p>Ontology wiki, action rules, BusinessRecommendation records, weekly ops brief.</p>
+          <p>Ontology wiki, action rules, BusinessRecommendation records, local state, audit log.</p>
           <p id="modelName">Model: checking...</p>
         </section>
       </aside>
@@ -57,7 +67,7 @@
           <article class="message assistant">
             <div class="avatar">AI</div>
             <div class="bubble">
-              <p>Ask me what the marketplace manager should do this week. I will answer from the ontology and the proposed BusinessRecommendation records.</p>
+              <p>Ask me what the marketplace manager should do this week, or approve a recommendation to see the local agent workflow update state and write an audit event.</p>
             </div>
           </article>
         </div>
@@ -67,6 +77,32 @@
           <button id="sendButton" type="submit">Send</button>
         </form>
       </section>
+
+      <aside class="agent-panel">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">Action Memory</p>
+              <h2>Recommendations</h2>
+            </div>
+            <div class="panel-actions">
+              <button id="refreshAgentState" class="secondary">Refresh</button>
+              <button id="resetDemoState" class="secondary danger">Reset Demo State</button>
+            </div>
+          </div>
+          <div id="recommendationList" class="recommendation-list"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">Audit Trail</p>
+              <h2>Agent Events</h2>
+            </div>
+          </div>
+          <div id="auditLog" class="audit-log"></div>
+        </section>
+      </aside>
     </main>
     <script src="/app.js"></script>
   </body>

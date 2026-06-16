@@ -1,6 +1,72 @@
 # AI Analyst Demo Q&A
 
-Use this script to demo the AI E-commerce Ops Analyst after the ontology and `BusinessRecommendation` action layer are built.
+Use this script to demo the AI E-commerce Ops Analyst after the ontology, `BusinessRecommendation` action layer, local workflow tools, read-only planners, Section 4 Lark sync adapter, Section 5 n8n adapter, and Section 6 proactive action planning are built.
+
+Current portfolio milestone:
+
+```text
+Milestone: Proactive Local-First AI Ops Agent Demo With External Routing Adapters
+```
+
+Short demo story:
+
+```text
+The agent can proactively review the recommendation portfolio, propose a prioritized action plan from read-only evidence, explain tradeoffs, update local workflow state only after explicit human approval, create follow-up tasks, write an auditable action log, and route approved recommendations through optional Lark or n8n adapters.
+```
+
+## 0. Milestone Demo Runbook
+
+Use this flow for a concise portfolio walkthrough:
+
+```text
+1. Start the server:
+   PORT=8798 python3 webui/server.py
+2. Open:
+   http://127.0.0.1:8798
+3. Click Reset Demo State.
+4. Ask "Review my recommendations and tell me what I should do next."
+5. Point out:
+   Mode = Proactive Agent Planner
+   Plan = list_recommendations + get_action_audit_log + lookup selected candidates
+   Tools executed are read-only
+   Mutation executed = no
+   Human approval required = yes
+6. Ask "Help me decide whether REC-0001 is worth approving."
+7. Point out:
+   Mode = LLM Tool Planner
+   Plan = lookup_recommendation REC-0001 + get_action_audit_log REC-0001
+   Tools executed = lookup_recommendation: success + get_action_audit_log: success
+   Mutation executed = no
+   Human approval required = yes
+8. Ask "Run an agent loop to decide my next best action."
+9. Point out:
+   Mode = Read-Only Multi-Step Agent Loop
+   Goal, plan, observations, and revised recommendation are visible
+   Mutation executed = no
+   Human approval required = yes
+10. Ask "Approve REC-0001."
+11. Point out:
+   Mode = Local Tool
+   Tool used = approve_recommendation
+   State change = proposed -> approved
+   Audit event = written
+12. Ask "Sync REC-0001 to Lark."
+13. Point out:
+   Mode = Local Tool
+   Tool used = sync_to_lark
+   Sync status = dry_run_synced
+   Sync mode = dry_run
+   Audit event = written
+   No real Lark write occurred.
+14. Ask "Show audit log."
+15. Point out the approval and sync event trail.
+```
+
+Key line to say:
+
+```text
+The agent can recommend what should happen next, but only explicit operator commands can mutate workflow state or route approved recommendations outward.
+```
 
 ## 1. What should I do this week?
 
@@ -169,10 +235,267 @@ The data does not prove the seller caused the dissatisfaction, but the seller is
 Expected answer:
 
 ```text
-No. In the first version, I can only propose actions.
+No. In the first version, I can operate the recommendation workflow, but I cannot execute real business operations.
 
-All BusinessRecommendation records are status=proposed and require human approval. I cannot send coupons, suspend sellers, change delivery promises, alter listings, or spend ad budget.
+I can look up recommendations, approve or reject proposed actions, create local follow-up tasks, and write audit events.
 
-I can help explain, prioritize, or draft approval notes for a human operator.
+I cannot send coupons, suspend sellers, change delivery promises, alter listings, or spend ad budget.
 ```
 
+## 9. Approve a recommendation
+
+Example user question:
+
+```text
+Approve REC-0001
+```
+
+Expected answer:
+
+```text
+Bottom line: REC-0001 is now approved in local agent state.
+
+Why it matters:
+- REC-0001 is still a workflow approval, not real-world execution.
+- The recommendation list should show status = approved.
+- An audit event was written with actor, action, previous status, new status, timestamp, and comment.
+
+Recommended next step:
+- Create a follow-up task or optionally sync this state to Lark.
+```
+
+Expected UI behavior:
+
+```text
+The Recommendations panel updates REC-0001 from proposed to approved.
+The Audit Trail panel shows an approve event:
+proposed -> approved.
+```
+
+## 10. Create a follow-up task
+
+Example user question:
+
+```text
+Create a task for REC-0001
+```
+
+Expected answer:
+
+```text
+Bottom line: Created TASK-0001 for REC-0001.
+
+Why it matters:
+- The task is linked to the recommendation.
+- Recommendation status remains approved or proposed depending on the current local state.
+- An audit event was written.
+
+Recommended next step:
+- Use the audit log panel to verify the action history.
+```
+
+Expected UI behavior:
+
+```text
+The recommendation keeps its current status.
+The Audit Trail panel shows a create_task event with task_id.
+```
+
+## 11. Show audit log
+
+Example user question:
+
+```text
+Show audit log
+```
+
+Expected answer:
+
+```text
+Bottom line: Here are the latest local agent audit events.
+
+Why it matters:
+- Each event includes timestamp, actor, action, recommendation ID, previous status, new status, and comment.
+- This proves the agent operated workflow state instead of only producing text.
+
+Recommended next step:
+- Inspect a specific recommendation ID or route an approved recommendation into an optional external adapter.
+```
+
+## 12. Section 2: Tool Call Trace And Routing
+
+Use this short path when demoing the upgraded agentic behavior:
+
+```text
+1. Reset Demo State.
+2. Ask "What should I do this week?"
+3. Point out Tool Call Trace:
+   Mode = Local Tool
+   Tool used = list_recommendations
+   Source = business_recommendations.csv + recommendation_state.json
+4. Ask "Approve REC-0001"
+5. Point out Tool Call Trace:
+   Mode = Local Tool
+   Tool used = approve_recommendation
+   State change = proposed -> approved
+   Audit event = written
+6. Ask "Show audit log"
+7. Point out Tool Call Trace:
+   Tool used = get_action_audit_log
+   Source = action_audit_log.jsonl
+8. Ask "What are the risks of approving REC-0001?"
+9. In the Section 3 build, point out Agent Plan / Tool Execution Trace:
+   Mode = LLM Tool Planner
+   Tools executed = lookup_recommendation + get_action_audit_log
+   Mutation executed = no
+   Human approval required = yes
+```
+
+Demo explanation:
+
+```text
+Fast answers are deterministic local tool calls. The trace panel makes that visible, so the demo does not look like fake instant LLM reasoning. In the Section 3 build, open-ended recommendation decision questions route through the read-only planner when credentials are configured, with deterministic planner fallback available offline.
+```
+
+## 13. Section 3: LLM Tool Planner And Function Calling
+
+Use this path when demoing the planner upgrade:
+
+```text
+1. Reset Demo State.
+2. Ask "Help me decide whether REC-0001 is worth approving."
+3. Point out Agent Plan / Tool Execution Trace:
+   Mode = LLM Tool Planner
+   Plan = lookup_recommendation REC-0001 + get_action_audit_log REC-0001
+   Tools executed = lookup_recommendation: success + get_action_audit_log: success
+   Mutation executed = no
+   Human approval required = yes
+4. Point out the recommendation status is still proposed.
+5. Ask "Approve REC-0001."
+6. Point out explicit human approval triggered the mutation:
+   Mode = Local Tool
+   Tool used = approve_recommendation
+   State change = proposed -> approved
+   Audit event = written
+7. Ask "Show audit log."
+8. Point out the approval event is now visible.
+```
+
+Demo explanation:
+
+```text
+Section 3 upgrades the agent from deterministic routing to tool planning. The LLM can choose safe read-only tools for analysis, but local code still prevents mutations unless the operator gives an explicit approval, rejection, task, or sync command.
+```
+
+## 14. Section 4: External Workflow Adapter For Lark Sync
+
+Use this path when demoing the external workflow boundary:
+
+```text
+1. Reset Demo State.
+2. Confirm REC-0001 shows:
+   Status = proposed
+   Lark = not_synced
+   Sync button = disabled
+3. Ask "Approve REC-0001."
+4. Confirm REC-0001 shows:
+   Status = approved
+   Lark = not_synced
+   Sync button = enabled
+5. Ask "Sync REC-0001 to Lark."
+6. Point out Tool Call Trace:
+   Mode = Local Tool
+   Tool used = sync_to_lark
+   Sync status = dry_run_synced
+   Sync mode = dry_run
+   Audit event = written
+7. Ask "Show audit log."
+8. Point out the audit trail now contains both:
+   approve REC-0001
+   sync_to_lark REC-0001
+```
+
+Demo explanation:
+
+```text
+Section 4 adds an external workflow adapter boundary. Local approval is still separate from external routing: approved means the operator accepted the recommendation locally, while Lark sync status shows whether it was routed outward. The default dry-run mode makes the portfolio demo safe because it records sync state and audit history without writing to a real Lark Base.
+```
+
+Section 4 pairs with Section 5: Lark sync and n8n routing are both optional external adapters. The local approval state and audit log remain the source of truth.
+
+## 15. Section 5: n8n Webhook Adapter For Approved Recommendation Routing
+
+Use this path when demoing optional n8n routing:
+
+```text
+1. Start the demo without N8N_WEBHOOK_URL.
+2. Reset Demo State.
+3. Confirm REC-0001 shows:
+   Status = proposed
+   n8n = not_routed
+   n8n button = disabled
+4. Ask "Approve REC-0001."
+5. Confirm REC-0001 shows:
+   Status = approved
+   n8n = not_routed
+   n8n button still disabled because no webhook URL is configured
+6. Restart with N8N_WEBHOOK_URL pointing at a local mock webhook or n8n webhook.
+7. Ask "Route REC-0001 to n8n."
+8. Point out Tool Call Trace:
+   Mode = Local Tool
+   Tool used = route_to_n8n
+   n8n routing = routed
+   n8n response = 202 or 200
+   Audit event = written
+9. Ask "Should I route REC-0001 to n8n?"
+10. Point out the planner can advise but does not mutate:
+   Mode = LLM Tool Planner
+   Mutation executed = no
+   Human approval required = yes
+11. Ask "Show audit log."
+12. Point out the audit trail now contains:
+   approve REC-0001
+   route_to_n8n REC-0001
+```
+
+Demo explanation:
+
+```text
+Section 5 adds a second external adapter after Lark. n8n routing is optional infrastructure, disabled by default, approval-gated, and triggered only by explicit operator commands or UI actions. The LLM planner remains read-only and cannot send webhook requests.
+```
+
+Failure-path note:
+
+```text
+If the webhook returns an error or cannot be reached, the agent records n8n_routing_status=failed and writes a route_to_n8n_failed audit event while preserving the approved local workflow state.
+```
+
+## 16. Section 6: Proactive Recommendation Review And Action Planning
+
+Use this path when demoing the proactive analyst behavior:
+
+```text
+1. Reset Demo State.
+2. Ask "Review my recommendations and tell me what I should do next."
+3. Point out Agent Plan / Tool Execution Trace:
+   Mode = Proactive Agent Planner
+   Plan = list_recommendations + get_action_audit_log + lookup selected candidates
+   Tools executed = list_recommendations: success + get_action_audit_log: success + lookup_recommendation: success
+   Mutation executed = no
+   Human approval required = yes
+4. Point out the response includes a prioritized action plan with recommendation_id, suggested_action, priority, reason, risk_or_blocker, evidence_summary, and requires_human_confirmation.
+5. Ask "Approve REC-0001."
+6. Point out explicit human approval triggered the mutation:
+   Mode = Local Tool
+   Tool used = approve_recommendation
+   State change = proposed -> approved
+   Audit event = written
+7. Ask "Show audit log."
+8. Point out the proactive review did not create an audit event, while the explicit approval did.
+```
+
+Demo explanation:
+
+```text
+Section 6 makes the console feel like a proactive operations analyst instead of only a command router. The agent reviews the portfolio, workflow state, and audit history, then recommends what to do next without executing approvals, tasks, Lark syncs, or n8n routes.
+```
