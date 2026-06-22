@@ -5,7 +5,7 @@ Generated from the Olist analysis layer and the e-commerce ontology action rules
 ## Summary
 
 - Total recommendations: 94
-- Generated at: 2026-06-02
+- Generated at: 2026-06-09
 - Status: all records are `proposed` and require human approval before execution.
 
 ## Counts by Action and Priority

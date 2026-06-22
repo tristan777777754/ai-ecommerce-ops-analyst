@@ -1,4 +1,4 @@
-# Tool-Using AI Agent for E-commerce Operations
+ # Tool-Using AI Agent for E-commerce Operations
 
 A local-first, human-in-the-loop AI agent demo for e-commerce operations. The agent turns raw marketplace data into ontology-grounded business recommendations, proactively reviews the recommendation portfolio, plans safe read-only tool calls for analysis, asks for human approval before mutations, updates local workflow state, creates follow-up tasks, and writes an auditable action log.
 
