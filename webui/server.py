@@ -11,6 +11,8 @@ Optional:
 from __future__ import annotations
 
 import json
+import hmac
+import ipaddress
 import os
 import sys
 import time
@@ -42,8 +44,10 @@ from agent_tools import (
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "webui" / "static"
 DEFAULT_MODEL = "gpt-5-mini"
-PORT = int(os.getenv("PORT", "8787"))
 DEBUG_RESPONSE_FILE = ROOT / "outputs" / "webui_last_openai_response.json"
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 8787
+DEFAULT_MAX_REQUEST_BYTES = 1_048_576
 TRANSIENT_OPENAI_STATUS_CODES = {408, 409, 429, 500, 502, 503, 504, 520, 522, 524}
 RECOMMENDATION_SOURCE = "business_recommendations.csv"
 STATE_SOURCE = "recommendation_state.json"
@@ -53,6 +57,66 @@ READ_ONLY_PLANNER_TOOLS = {
     "list_recommendations",
     "get_action_audit_log",
 }
+
+
+class RequestBodyTooLarge(ValueError):
+    """Raised when an HTTP request exceeds the configured body limit."""
+
+
+def api_auth_token() -> str:
+    return os.getenv("OPS_API_TOKEN", "").strip()
+
+
+def max_request_bytes() -> int:
+    raw = os.getenv("MAX_REQUEST_BYTES", str(DEFAULT_MAX_REQUEST_BYTES)).strip()
+    try:
+        value = int(raw)
+    except ValueError:
+        return DEFAULT_MAX_REQUEST_BYTES
+    return max(1_024, min(value, 10_485_760))
+
+
+def is_loopback_host(host: str) -> bool:
+    normalized = host.strip().lower()
+    if normalized == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(normalized).is_loopback
+    except ValueError:
+        return False
+
+
+def validate_bind_config(host: str, token: str) -> None:
+    if not is_loopback_host(host) and not token:
+        raise RuntimeError("OPS_API_TOKEN is required when HOST is not a loopback address.")
+
+
+def bearer_token_is_valid(header: str | None, expected: str) -> bool:
+    if not expected:
+        return True
+    scheme, separator, supplied = (header or "").partition(" ")
+    return bool(
+        separator
+        and scheme.lower() == "bearer"
+        and supplied
+        and hmac.compare_digest(supplied, expected)
+    )
+
+
+def local_request_is_allowed(host_header: str | None, origin_header: str | None) -> bool:
+    if not host_header:
+        return False
+    request_host = urlparse(f"//{host_header}").hostname or ""
+    if not is_loopback_host(request_host):
+        return False
+    if not origin_header:
+        return True
+    origin = urlparse(origin_header)
+    return (
+        origin.scheme in {"http", "https"}
+        and is_loopback_host(origin.hostname or "")
+        and origin.netloc.lower() == host_header.lower()
+    )
 
 
 CONTEXT_FILES = [
@@ -88,6 +152,14 @@ def load_context() -> str:
 
 
 PROJECT_CONTEXT = load_context()
+
+
+def write_private_debug_response(data: dict[str, Any]) -> None:
+    DEBUG_RESPONSE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    DEBUG_RESPONSE_FILE.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    DEBUG_RESPONSE_FILE.chmod(0o600)
 
 
 def trace_payload(
@@ -1378,8 +1450,7 @@ Current user question:
             answer = extract_output_text(data)
             if answer:
                 return {"ok": True, "answer": answer, "model": model, "trace": llm_trace(model)}
-            DEBUG_RESPONSE_FILE.parent.mkdir(parents=True, exist_ok=True)
-            DEBUG_RESPONSE_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+            write_private_debug_response(data)
             return {
                 "ok": False,
                 "error": response_debug_summary(data),
@@ -1393,11 +1464,11 @@ Current user question:
                 return {"ok": False, "error": last_error, "trace": llm_trace(model)}
             time.sleep(2**attempt)
         except Exception as exc:  # pragma: no cover - local demo diagnostics
+            traceback.print_exc(file=sys.stderr)
             return {
                 "ok": False,
                 "error": f"{type(exc).__name__}: {exc}",
                 "trace": llm_trace(model),
-                "debug_trace": traceback.format_exc(),
             }
 
     return {"ok": False, "error": last_error or "OpenAI API request failed.", "trace": llm_trace(model)}
@@ -1498,8 +1569,7 @@ def call_llm_tool_planner(question: str, history: list[dict[str, str]]) -> dict[
                                 ),
                             ),
                         }
-                    DEBUG_RESPONSE_FILE.parent.mkdir(parents=True, exist_ok=True)
-                    DEBUG_RESPONSE_FILE.write_text(json.dumps(response, ensure_ascii=False, indent=2), encoding="utf-8")
+                    write_private_debug_response(response)
                     fallback = local_planner_response(question, history)
                     fallback["trace"]["model"] = model
                     fallback["trace"]["planner_fallback"] = response_debug_summary(response)
@@ -1542,10 +1612,10 @@ def call_llm_tool_planner(question: str, history: list[dict[str, str]]) -> dict[
                 return fallback
             time.sleep(2**attempt)
         except Exception as exc:  # pragma: no cover - local demo diagnostics
+            traceback.print_exc(file=sys.stderr)
             fallback = local_planner_response(question, history)
             fallback["trace"]["model"] = model
             fallback["trace"]["planner_fallback"] = f"{type(exc).__name__}: {exc}"
-            fallback["debug_trace"] = traceback.format_exc()
             return fallback
 
     fallback = local_planner_response(question, history)
@@ -1566,10 +1636,48 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def end_headers(self) -> None:
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        if self.path.startswith("/api/"):
+            self.send_header("Cache-Control", "no-store")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+            "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+        )
+        super().end_headers()
+
+    def require_api_access(self) -> bool:
+        token = api_auth_token()
+        if token and bearer_token_is_valid(self.headers.get("Authorization"), token):
+            return True
+        if not token and local_request_is_allowed(
+            self.headers.get("Host"), self.headers.get("Origin")
+        ):
+            return True
+        status = 401 if token else 403
+        error = "Authentication required." if token else "Cross-origin or non-local request denied."
+        self.send_response(status)
+        if token:
+            self.send_header("WWW-Authenticate", 'Bearer realm="ecommerce-ops-analyst"')
+        body = json.dumps({"ok": False, "error": error}).encode("utf-8")
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+        return False
+
     def read_json_body(self) -> dict[str, Any]:
-        length = int(self.headers.get("Content-Length", "0"))
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError as exc:
+            raise ValueError("Invalid Content-Length header.") from exc
         if length <= 0:
             return {}
+        if length > max_request_bytes():
+            raise RequestBodyTooLarge(f"Request body exceeds {max_request_bytes()} bytes.")
         return json.loads(self.rfile.read(length).decode("utf-8"))
 
     def do_GET(self) -> None:
@@ -1577,6 +1685,8 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path
         if path == "/":
             path = "/index.html"
+        if path.startswith("/api/") and not self.require_api_access():
+            return
         if path == "/api/status":
             records = list_recommendations({"limit": 200})
             synced = [
@@ -1601,7 +1711,11 @@ class Handler(BaseHTTPRequestHandler):
                     "externally_synced": len(synced),
                     "n8n_routed": len(n8n_routed),
                     "n8n_webhook_configured": n8n_webhook_configured(),
-                    "lark": lark_config_status(),
+                    "lark": {
+                        key: value
+                        for key, value in lark_config_status().items()
+                        if key != "cli_path"
+                    },
                 }
             )
             return
@@ -1626,7 +1740,7 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         file_path = (STATIC / path.lstrip("/")).resolve()
-        if not str(file_path).startswith(str(STATIC.resolve())) or not file_path.exists():
+        if not file_path.is_relative_to(STATIC.resolve()) or not file_path.is_file():
             self.send_error(404)
             return
 
@@ -1648,6 +1762,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
+        if path.startswith("/api/") and not self.require_api_access():
+            return
         if path == "/api/demo-state/reset":
             result = reset_demo_state()
             self.send_json({"ok": True, "message": "Demo state reset.", **result})
@@ -1703,10 +1819,13 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"ok": False, "error": f"Unsupported action: {action}"}, status=400)
                     return
                 self.send_json({"ok": True, **result, "trace": trace})
+            except RequestBodyTooLarge as exc:
+                self.send_json({"ok": False, "error": str(exc)}, status=413)
             except AgentToolError as exc:
                 self.send_json({"ok": False, "error": str(exc)}, status=400)
-            except Exception as exc:
-                self.send_json({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, status=500)
+            except Exception:
+                traceback.print_exc(file=sys.stderr)
+                self.send_json({"ok": False, "error": "Internal server error."}, status=500)
             return
 
         if path != "/api/chat":
@@ -1723,17 +1842,27 @@ class Handler(BaseHTTPRequestHandler):
                 history = []
             result = tool_response(question) or call_llm_tool_planner(question, history)
             self.send_json(result, status=200 if result.get("ok") else 500)
+        except RequestBodyTooLarge as exc:
+            self.send_json({"ok": False, "error": str(exc)}, status=413)
         except AgentToolError as exc:
             self.send_json({"ok": False, "error": str(exc)}, status=400)
-        except Exception as exc:
-            self.send_json({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, status=500)
+        except Exception:
+            traceback.print_exc(file=sys.stderr)
+            self.send_json({"ok": False, "error": "Internal server error."}, status=500)
 
 
 def main() -> None:
     load_env_file()
+    host = os.getenv("HOST", DEFAULT_HOST).strip() or DEFAULT_HOST
+    try:
+        port = int(os.getenv("PORT", str(DEFAULT_PORT)))
+    except ValueError as exc:
+        raise RuntimeError("PORT must be an integer.") from exc
+    validate_bind_config(host, api_auth_token())
     lark_status = lark_config_status()
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    print(f"E-commerce Ops Analyst UI: http://127.0.0.1:{PORT}")
+    server = ThreadingHTTPServer((host, port), Handler)
+    print(f"E-commerce Ops Analyst UI: http://{host}:{port}")
+    print(f"API authentication: {'enabled' if api_auth_token() else 'disabled (loopback only)'}")
     print(f"Model: {os.getenv('OPENAI_MODEL', DEFAULT_MODEL)}")
     if not os.getenv("OPENAI_API_KEY"):
         print("OPENAI_API_KEY is not set; explicit local tools and deterministic planners still work.")

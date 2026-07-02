@@ -64,6 +64,7 @@ class AgentToolsTest(unittest.TestCase):
         self.original_lark_base_token = os.environ.get("LARK_BASE_TOKEN")
         self.original_lark_table_id = os.environ.get("LARK_BUSINESS_RECOMMENDATIONS_TABLE_ID")
         self.original_n8n_webhook_url = os.environ.get("N8N_WEBHOOK_URL")
+        self.original_n8n_api_key = os.environ.get("N8N_API_KEY")
         agent_tools.RECOMMENDATIONS_CSV = self.recs
         agent_tools.STATE_DIR = self.state_dir
         agent_tools.STATE_FILE = self.state_dir / "recommendation_state.json"
@@ -73,6 +74,7 @@ class AgentToolsTest(unittest.TestCase):
         os.environ.pop("LARK_BASE_TOKEN", None)
         os.environ.pop("LARK_BUSINESS_RECOMMENDATIONS_TABLE_ID", None)
         os.environ.pop("N8N_WEBHOOK_URL", None)
+        os.environ.pop("N8N_API_KEY", None)
 
     def tearDown(self) -> None:
         agent_tools.RECOMMENDATIONS_CSV = self.original_csv
@@ -96,6 +98,10 @@ class AgentToolsTest(unittest.TestCase):
             os.environ.pop("N8N_WEBHOOK_URL", None)
         else:
             os.environ["N8N_WEBHOOK_URL"] = self.original_n8n_webhook_url
+        if self.original_n8n_api_key is None:
+            os.environ.pop("N8N_API_KEY", None)
+        else:
+            os.environ["N8N_API_KEY"] = self.original_n8n_api_key
         self.tmp.cleanup()
 
     def test_lookup_known_recommendation_returns_evidence_and_status(self) -> None:
@@ -230,6 +236,29 @@ class AgentToolsTest(unittest.TestCase):
         events = agent_tools.get_action_audit_log("REC-0001")
         self.assertEqual(events[-1]["action"], "route_to_n8n")
         self.assertEqual(events[-1]["n8n_routing_status"], "routed")
+
+    def test_n8n_webhook_uses_bearer_token_when_configured(self) -> None:
+        class FakeResponse:
+            status = 202
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, traceback):
+                return False
+
+            def read(self) -> bytes:
+                return b'{"ok":true}'
+
+        os.environ["N8N_WEBHOOK_URL"] = "https://n8n.example/webhook"
+        os.environ["N8N_API_KEY"] = "test-webhook-secret"
+        agent_tools.approve_recommendation("REC-0001", actor="tester")
+
+        with patch("agent_tools.urllib.request.urlopen", return_value=FakeResponse()) as urlopen:
+            agent_tools.route_to_n8n("REC-0001", actor="tester")
+
+        request = urlopen.call_args.args[0]
+        self.assertEqual(request.get_header("Authorization"), "Bearer test-webhook-secret")
 
     def test_approved_recommendation_routes_to_local_mock_webhook(self) -> None:
         received: dict[str, object] = {}

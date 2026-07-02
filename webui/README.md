@@ -62,6 +62,18 @@ Optional:
 OPENAI_MODEL=gpt-5-mini PORT=8787 OPENAI_API_KEY=your_key python3 webui/server.py
 ```
 
+The server is loopback-only by default. If another machine or a container must connect,
+set a random bearer token; startup fails closed if a non-loopback host has no token:
+
+```bash
+HOST=0.0.0.0 OPS_API_TOKEN=YOUR_RANDOM_TOKEN python3 webui/server.py
+```
+
+The browser prompts for the token on its first API request and keeps it only in
+`sessionStorage`. For command-line requests, add
+`Authorization: Bearer YOUR_RANDOM_TOKEN`. Use an HTTPS reverse proxy for any traffic
+that leaves the local machine.
+
 ## What It Uses
 
 The server uses local files as action memory and context:
@@ -125,6 +137,8 @@ curl -X POST http://127.0.0.1:8787/api/recommendations/REC-0001/action \
   -H 'Content-Type: application/json' \
   -d '{"action":"approve","actor":"operator","comment":"Approved for follow-up."}'
 ```
+
+Add `-H 'Authorization: Bearer YOUR_RANDOM_TOKEN'` when `OPS_API_TOKEN` is configured.
 
 Section 4 Lark sync:
 

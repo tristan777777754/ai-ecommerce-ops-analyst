@@ -24,23 +24,23 @@ Status:
   - `base:record:create`
   - `base:view:write_only`
 - A dry run for CSV to bitable import succeeded using `product_category_name_translation.csv`.
-- User provided target URL: `https://gjp09unafl8q.jp.larksuite.com/base/workspace/XcnGsbyZOpyj0IcAnQXjsggUpyf`.
+- User provided a Lark workspace URL (redacted from the public repository).
 - The provided `/base/workspace/...` token is not a Drive folder token:
-  - `drive +import --folder-token XcnGsbyZOpyj0IcAnQXjsggUpyf` failed with `folder not exist`.
-  - `base +base-get --base-token XcnGsbyZOpyj0IcAnQXjsggUpyf` failed with `NOTEXIST`.
+  - `drive +import --folder-token YOUR_LARK_WORKSPACE_TOKEN` failed with `folder not exist`.
+  - `base +base-get --base-token YOUR_LARK_WORKSPACE_TOKEN` failed with `NOTEXIST`.
 - No Lark Base was created by that failed import attempt.
 - Created Drive folder in root:
   - name: `AI E-commerce Ops Analyst`
   - folder_token: `YOUR_LARK_FOLDER_TOKEN`
-  - url: `https://gjp09unafl8q.jp.larksuite.com/drive/folder/YOUR_LARK_FOLDER_TOKEN`
+  - url: `https://your-tenant.larksuite.com/drive/folder/YOUR_LARK_FOLDER_TOKEN`
 - Verified CSV-to-bitable import into that folder with the smallest source table:
   - source: `dataset/product_category_name_translation.csv`
   - imported Base name: `raw_category_translation`
-  - base_token: `KQx4bnEcUaH6VgsGiy1j4SXTpDR`
-  - url: `https://gjp09unafl8q.jp.larksuite.com/base/KQx4bnEcUaH6VgsGiy1j4SXTpDR`
+  - base_token: `YOUR_LARK_BASE_TOKEN`
+  - url: `https://your-tenant.larksuite.com/base/YOUR_LARK_BASE_TOKEN`
   - table renamed to: `raw_category_translation`
 - Verified multi-sheet workbook import behavior:
-  - test Base: `https://gjp09unafl8q.jp.larksuite.com/base/BYslbpaVkaF282sWBpOjgIDXp6Q`
+  - test Base: `https://your-tenant.larksuite.com/base/YOUR_TEST_BASE_TOKEN`
   - result: one workbook sheet becomes one Base table
 - Created staging workbook for full raw import:
   - local file: `outputs/lark_import_staging/olist_raw_tables_for_lark_base.xlsx`
@@ -48,18 +48,18 @@ Status:
 - Imported the full raw dataset into one Lark Base:
   - name: `AI E-commerce Ops Analyst - Raw Data`
   - base_token: `YOUR_LARK_BASE_TOKEN`
-  - url: `https://gjp09unafl8q.jp.larksuite.com/base/YOUR_LARK_BASE_TOKEN`
-  - import ticket: `7640745695749803543`
+  - url: `https://your-tenant.larksuite.com/base/YOUR_LARK_BASE_TOKEN`
+  - import ticket: `YOUR_IMPORT_TICKET`
   - tables:
-    - `raw_customers`: `tbl5VsqlbR6cO2dY`
-    - `raw_orders`: `tbl6bT6sXZtRUMl8`
-    - `raw_order_items`: `tbl7utawCpYwhx2B`
-    - `raw_order_payments`: `tbl5wT5GIf3kWT1t`
-    - `raw_order_reviews`: `tbl2faX9LB2bbZgK`
-    - `raw_products`: `tbl5z4HqUN4JCgB0`
-    - `raw_sellers`: `tbl27Pv5yqBsinGE`
-    - `raw_geolocation`: `tbl2XwzOqd8XeAC7`
-    - `raw_category_translation`: `tbl4RWxRL2yavrAK`
+    - `raw_customers`: `YOUR_TABLE_ID`
+    - `raw_orders`: `YOUR_TABLE_ID`
+    - `raw_order_items`: `YOUR_TABLE_ID`
+    - `raw_order_payments`: `YOUR_TABLE_ID`
+    - `raw_order_reviews`: `YOUR_TABLE_ID`
+    - `raw_products`: `YOUR_TABLE_ID`
+    - `raw_sellers`: `YOUR_TABLE_ID`
+    - `raw_geolocation`: `YOUR_TABLE_ID`
+    - `raw_category_translation`: `YOUR_TABLE_ID`
 - Field validation notes:
   - `raw_orders`, `raw_order_items`, and `raw_customers` are readable through `base +field-list`.
   - Most imported fields are text fields, with some select fields inferred automatically, so derived analysis tables should use explicitly typed fields rather than relying on raw imported field types.
@@ -69,25 +69,25 @@ Status:
 - Imported the analysis layer into one Lark Base:
   - name: `AI E-commerce Ops Analyst - Analysis Layer`
   - base_token: `YOUR_LARK_BASE_TOKEN`
-  - url: `https://gjp09unafl8q.jp.larksuite.com/base/YOUR_LARK_BASE_TOKEN`
-  - import ticket: `7640748402523541018`
+  - url: `https://your-tenant.larksuite.com/base/YOUR_LARK_BASE_TOKEN`
+  - import ticket: `YOUR_IMPORT_TICKET`
   - tables:
-    - `executive_summary`: `tbl7MypbBpP8NbLv`
-    - `monthly_revenue_trend`: `tbl6jpMumbFG4piZ`
-    - `order_facts`: `tbl3qd57DGtt37et`
-    - `customer_rfm`: `tbl4edZKmkhXPNjZ`
-    - `rfm_segment_summary`: `tbl74wDBRuC1vJ3r`
-    - `dormant_high_value`: `tbl2sCCt6qalLAgv`
-    - `seller_performance`: `tblhz455orc0T3jY`
-    - `seller_risk_watchlist`: `tbl7HjmwVrDGustt`
-    - `category_performance`: `tbl6LZMWhmStjakS`
-    - `category_opportunity`: `tbl6io0dezMLrZAr`
-    - `product_performance_top`: `tbl4SjU2dPqhm8SD`
-    - `delivery_risk_by_state`: `tbl4OfjvVEmTxBcP`
-    - `review_risk_by_category`: `tbl1JGPhwed0yq4E`
+    - `executive_summary`: `YOUR_TABLE_ID`
+    - `monthly_revenue_trend`: `YOUR_TABLE_ID`
+    - `order_facts`: `YOUR_TABLE_ID`
+    - `customer_rfm`: `YOUR_TABLE_ID`
+    - `rfm_segment_summary`: `YOUR_TABLE_ID`
+    - `dormant_high_value`: `YOUR_TABLE_ID`
+    - `seller_performance`: `YOUR_TABLE_ID`
+    - `seller_risk_watchlist`: `YOUR_TABLE_ID`
+    - `category_performance`: `YOUR_TABLE_ID`
+    - `category_opportunity`: `YOUR_TABLE_ID`
+    - `product_performance_top`: `YOUR_TABLE_ID`
+    - `delivery_risk_by_state`: `YOUR_TABLE_ID`
+    - `review_risk_by_category`: `YOUR_TABLE_ID`
 - Created dashboard:
   - name: `E-commerce Ops Analysis Dashboard`
-  - dashboard_id: `blkmMFq4QEHGvpB8`
+  - dashboard_id: `YOUR_DASHBOARD_ID`
   - blocks:
     - `Analysis Layer Checkpoint`
     - `Total Revenue`
@@ -107,7 +107,7 @@ Status:
   - `Review Risk Investigation` on `review_risk_by_category`
 - Created first ontology/action-layer table:
   - table: `business_recommendations`
-  - table_id: `tblkxo9xl31Rfmc8`
+  - table_id: `YOUR_TABLE_ID`
   - records: `94`
   - status: all records are `proposed`
   - created_at value: `2026-05-18`
@@ -116,10 +116,10 @@ Status:
   - builder script: `scripts/build_business_recommendations.py`
   - publisher script: `scripts/publish_business_recommendations_to_lark.py`
 - Created recommendation views:
-  - `High Priority Proposed`: `veweUjCkfO`
-  - `Seller Action Triage`: `vewTg7buZI`
-  - `Customer Winback`: `vewGOO4oW6`
-  - `Review and Delivery Risk`: `vewP6g98Ns`
+  - `High Priority Proposed`: `YOUR_VIEW_ID`
+  - `Seller Action Triage`: `YOUR_VIEW_ID`
+  - `Customer Winback`: `YOUR_VIEW_ID`
+  - `Review and Delivery Risk`: `YOUR_VIEW_ID`
 - No dataset files were modified.
 
 Target raw-data Base and analysis-layer Base are now ready. The first ontology/action-layer `BusinessRecommendation` table has also been generated from the analysis layer and written back to Lark Base.

@@ -18,6 +18,20 @@ const resetDemoState = document.querySelector("#resetDemoState");
 
 let history = [];
 let n8nWebhookConfigured = false;
+let apiToken = sessionStorage.getItem("opsApiToken") || "";
+
+async function apiFetch(url, options = {}, allowPrompt = true) {
+  const headers = new Headers(options.headers || {});
+  if (apiToken) headers.set("Authorization", `Bearer ${apiToken}`);
+  const response = await fetch(url, { ...options, headers });
+  if (response.status !== 401 || !allowPrompt) return response;
+
+  const supplied = window.prompt("This API requires an access token:");
+  if (!supplied) return response;
+  apiToken = supplied.trim();
+  sessionStorage.setItem("opsApiToken", apiToken);
+  return apiFetch(url, options, false);
+}
 
 function addMessage(role, content, trace = null) {
   const article = document.createElement("article");
@@ -117,7 +131,7 @@ function renderTrace(trace) {
 
 async function refreshStatus() {
   try {
-    const response = await fetch("/api/status");
+    const response = await apiFetch("/api/status");
     const data = await response.json();
     statusDot.className = `status-dot ${data.has_api_key ? "ok" : "warn"}`;
     const larkMode = data.lark?.mode || "dry_run";
@@ -212,7 +226,7 @@ function renderAuditEvent(event) {
 
 async function refreshRecommendations() {
   try {
-    const response = await fetch("/api/recommendations?limit=12");
+    const response = await apiFetch("/api/recommendations?limit=12");
     const data = await response.json();
     if (!data.ok) throw new Error(data.error || "Unable to load recommendations");
     recommendationList.innerHTML = data.recommendations.map(renderRecommendation).join("");
@@ -223,7 +237,7 @@ async function refreshRecommendations() {
 
 async function refreshAuditLog() {
   try {
-    const response = await fetch("/api/audit-log?limit=12");
+    const response = await apiFetch("/api/audit-log?limit=12");
     const data = await response.json();
     if (!data.ok) throw new Error(data.error || "Unable to load audit log");
     auditLog.innerHTML = data.audit_log.length
@@ -248,7 +262,7 @@ async function runRecommendationAction(id, action) {
     route_to_n8n: "Route approved recommendation to n8n from UI",
   };
   try {
-    const response = await fetch(`/api/recommendations/${encodeURIComponent(id)}/action`, {
+    const response = await apiFetch(`/api/recommendations/${encodeURIComponent(id)}/action`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -289,7 +303,7 @@ async function sendMessage(message) {
   sendButton.textContent = "Wait";
 
   try {
-    const response = await fetch("/api/chat", {
+    const response = await apiFetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message, history }),
@@ -357,7 +371,7 @@ resetDemoState.addEventListener("click", async () => {
   resetDemoState.disabled = true;
   resetDemoState.textContent = "Resetting";
   try {
-    const response = await fetch("/api/demo-state/reset", { method: "POST" });
+    const response = await apiFetch("/api/demo-state/reset", { method: "POST" });
     const data = await response.json();
     if (!data.ok) throw new Error(data.error || "Reset failed");
     addMessage(
