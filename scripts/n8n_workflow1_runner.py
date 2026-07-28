@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import json
+import hmac
+import ipaddress
 import os
 import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from openpyxl import Workbook, load_workbook
 
@@ -14,6 +17,7 @@ from openpyxl import Workbook, load_workbook
 ROOT = Path("/Users/tristan/AI E-commerce Ops Analyst")
 LARK_CLI = Path(os.environ.get("LARK_CLI", "/Users/tristan/.npm-global/bin/lark-cli"))
 FOLDER_TOKEN = os.environ.get("LARK_FOLDER_TOKEN", "").strip()
+DEFAULT_MAX_REQUEST_BYTES = 1_048_576
 RAW_WORKBOOK = "outputs/lark_import_staging/olist_raw_tables_for_lark_base.xlsx"
 ANALYSIS_WORKBOOK_FULL = "outputs/lark_import_staging/olist_analysis_layer_for_lark_base.xlsx"
 ANALYSIS_WORKBOOK = "outputs/lark_import_staging/olist_analysis_layer_compact_for_lark_base.xlsx"
@@ -31,6 +35,56 @@ COMPACT_ANALYSIS_SHEETS = [
     "delivery_risk_by_state",
     "review_risk_by_category",
 ]
+
+
+def runner_token() -> str:
+    return os.getenv("N8N_RUNNER_TOKEN", "").strip()
+
+
+def is_loopback_host(host: str) -> bool:
+    normalized = host.strip().lower()
+    if normalized == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(normalized).is_loopback
+    except ValueError:
+        return False
+
+
+def bearer_token_is_valid(header: str | None, expected: str) -> bool:
+    if not expected:
+        return True
+    scheme, separator, supplied = (header or "").partition(" ")
+    return bool(
+        separator
+        and scheme.lower() == "bearer"
+        and supplied
+        and hmac.compare_digest(supplied, expected)
+    )
+
+
+def local_request_is_allowed(host_header: str | None, origin_header: str | None) -> bool:
+    if not host_header:
+        return False
+    request_host = urlparse(f"//{host_header}").hostname or ""
+    if not is_loopback_host(request_host):
+        return False
+    if not origin_header:
+        return True
+    origin = urlparse(origin_header)
+    return (
+        origin.scheme in {"http", "https"}
+        and is_loopback_host(origin.hostname or "")
+        and origin.netloc.lower() == host_header.lower()
+    )
+
+
+def max_request_bytes() -> int:
+    try:
+        value = int(os.getenv("MAX_REQUEST_BYTES", str(DEFAULT_MAX_REQUEST_BYTES)))
+    except ValueError:
+        return DEFAULT_MAX_REQUEST_BYTES
+    return max(1_024, min(value, 10_485_760))
 
 
 def mask_sensitive(text: str) -> str:
@@ -160,8 +214,27 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(404, {"ok": False, "error": "not found"})
             return
 
+        token = runner_token()
+        authorized = (
+            bearer_token_is_valid(self.headers.get("Authorization"), token)
+            if token
+            else local_request_is_allowed(
+                self.headers.get("Host"), self.headers.get("Origin")
+            )
+        )
+        if not authorized:
+            status = 401 if token else 403
+            self.send_json(status, {"ok": False, "error": "Request denied."})
+            return
+
         try:
             length = int(self.headers.get("content-length", "0"))
+            if length < 0:
+                self.send_json(400, {"ok": False, "error": "Invalid Content-Length."})
+                return
+            if length > max_request_bytes():
+                self.send_json(413, {"ok": False, "error": "Request body is too large."})
+                return
             payload = json.loads(self.rfile.read(length) or b"{}")
             step = str(payload.get("step", ""))
             run_id = str(payload.get("run_id", "manual"))
@@ -182,10 +255,25 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("content-type", "application/json; charset=utf-8")
         self.send_header("content-length", str(len(data)))
+        self.send_header("x-content-type-options", "nosniff")
+        self.send_header("x-frame-options", "DENY")
+        self.send_header("cache-control", "no-store")
         self.end_headers()
         self.wfile.write(data)
 
 
-if __name__ == "__main__":
-    server = ThreadingHTTPServer(("0.0.0.0", 8788), Handler)
+def main() -> None:
+    host = os.getenv("N8N_RUNNER_HOST", "127.0.0.1").strip() or "127.0.0.1"
+    try:
+        port = int(os.getenv("N8N_RUNNER_PORT", "8788"))
+    except ValueError as exc:
+        raise RuntimeError("N8N_RUNNER_PORT must be an integer.") from exc
+    if not is_loopback_host(host) and not runner_token():
+        raise RuntimeError("N8N_RUNNER_TOKEN is required when N8N_RUNNER_HOST is not loopback.")
+    server = ThreadingHTTPServer((host, port), Handler)
+    print(f"n8n workflow runner listening on http://{host}:{port}")
     server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

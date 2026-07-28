@@ -146,6 +146,10 @@ Open:
 http://127.0.0.1:8787
 ```
 
+The API is intentionally loopback-only by default. A non-loopback `HOST` requires
+`OPS_API_TOKEN`, and remote use should also be protected by an HTTPS reverse proxy.
+See `webui/README.md` and `SECURITY.md` before exposing the demo beyond your machine.
+
 If that port is already busy, choose another port:
 
 ```bash

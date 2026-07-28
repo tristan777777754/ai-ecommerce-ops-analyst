@@ -60,6 +60,7 @@ def load_state() -> dict[str, Any]:
 def save_state(state: dict[str, Any]) -> None:
     ensure_state_dir()
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    STATE_FILE.chmod(0o600)
 
 
 def append_audit_event(event: dict[str, Any]) -> dict[str, Any]:
@@ -67,6 +68,7 @@ def append_audit_event(event: dict[str, Any]) -> dict[str, Any]:
     enriched = {"timestamp": utc_now(), **event}
     with AUDIT_LOG.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(enriched, ensure_ascii=False) + "\n")
+    AUDIT_LOG.chmod(0o600)
     return enriched
 
 
@@ -278,6 +280,10 @@ def lark_config_status() -> dict[str, Any]:
 
 def n8n_webhook_url() -> str:
     return os.getenv("N8N_WEBHOOK_URL", "").strip()
+
+
+def n8n_api_key() -> str:
+    return os.getenv("N8N_API_KEY", "").strip()
 
 
 def n8n_webhook_configured() -> bool:
@@ -571,10 +577,13 @@ def route_to_n8n(recommendation_id: str, actor: str = "operator", comment: str =
         "routed_at": utc_now(),
         "recommendation": record,
     }
+    headers = {"Content-Type": "application/json"}
+    if n8n_api_key():
+        headers["Authorization"] = f"Bearer {n8n_api_key()}"
     request = urllib.request.Request(
         webhook_url,
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers=headers,
         method="POST",
     )
 

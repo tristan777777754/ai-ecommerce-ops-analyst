@@ -216,13 +216,13 @@ The import result returns a Base URL / token and an import ticket.
 Known existing raw-data Base:
 
 ```text
-https://gjp09unafl8q.jp.larksuite.com/base/YOUR_LARK_BASE_TOKEN
+https://your-tenant.larksuite.com/base/YOUR_LARK_BASE_TOKEN
 ```
 
 Latest Workflow 1 raw-data Base:
 
 ```text
-https://gjp09unafl8q.jp.larksuite.com/base/YOUR_LARK_BASE_TOKEN
+https://your-tenant.larksuite.com/base/YOUR_LARK_BASE_TOKEN
 ```
 
 #### 5. Execute Command: Build Analysis Workbook
@@ -265,13 +265,13 @@ The compact Lark import workbook excludes oversized detail sheets such as full `
 Known existing analysis-layer Base:
 
 ```text
-https://gjp09unafl8q.jp.larksuite.com/base/YOUR_LARK_BASE_TOKEN
+https://your-tenant.larksuite.com/base/YOUR_LARK_BASE_TOKEN
 ```
 
 Latest Workflow 1 analysis-layer Base:
 
 ```text
-https://gjp09unafl8q.jp.larksuite.com/base/YOUR_LARK_BASE_TOKEN
+https://your-tenant.larksuite.com/base/YOUR_LARK_BASE_TOKEN
 ```
 
 #### 7. Optional Execute Command: Refresh Views And Dashboard
@@ -322,11 +322,23 @@ Current implementation:
 ```text
 n8n workflow id: jTn8aUJ8YtoVK7Ic
 n8n URL: http://localhost:5678/workflow/jTn8aUJ8YtoVK7Ic
-analysis Base: https://gjp09unafl8q.jp.larksuite.com/base/YOUR_LARK_BASE_TOKEN
+analysis Base: https://your-tenant.larksuite.com/base/YOUR_LARK_BASE_TOKEN
 business_recommendations table id: YOUR_LARK_TABLE_ID
 host runner: http://host.docker.internal:8788/run
 assistant API: http://host.docker.internal:8787/api/chat
 ```
+
+When containers must reach the host services, bind them explicitly and require separate
+random bearer tokens:
+
+```bash
+HOST=0.0.0.0 OPS_API_TOKEN=YOUR_RANDOM_ASSISTANT_TOKEN python3 webui/server.py
+N8N_RUNNER_HOST=0.0.0.0 N8N_RUNNER_TOKEN=YOUR_RANDOM_RUNNER_TOKEN python3 scripts/n8n_workflow1_runner.py
+```
+
+Configure each n8n HTTP Request node with `Authorization: Bearer <matching token>`.
+Do not expose ports 8787 or 8788 directly to the internet; put TLS and network access
+controls in front of them.
 
 ### Node Details
 

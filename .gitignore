@@ -14,9 +14,14 @@ venv/
 env/
 
 outputs/webui_last_openai_response.json
+outputs/agent_state/
 outputs/business_recommendations/.tmp_publish/
 logs/
 
 node_modules/
 .cache/
 .pytest_cache/
+
+# Local Codex and Graphify generated artifacts
+.codex_spreadsheet_work/
+graphify-out/

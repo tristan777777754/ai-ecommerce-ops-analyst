@@ -188,7 +188,7 @@ Local outputs:
 Lark Base:
 
 - table: `business_recommendations`
-- table id: `tblkxo9xl31Rfmc8`
+- table id: `YOUR_TABLE_ID`
 - records: `94`
 - status: all first-version recommendations are `proposed`
 

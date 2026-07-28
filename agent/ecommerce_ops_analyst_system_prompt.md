@@ -51,7 +51,7 @@ Use these knowledge layers in this order.
 
 Analysis Layer Base:
 
-- URL: `https://gjp09unafl8q.jp.larksuite.com/base/YOUR_LARK_BASE_TOKEN`
+- URL: `https://your-tenant.larksuite.com/base/YOUR_LARK_BASE_TOKEN`
 
 Important tables:
 
