@@ -21,3 +21,7 @@ logs/
 node_modules/
 .cache/
 .pytest_cache/
+
+# Local Codex and Graphify generated artifacts
+.codex_spreadsheet_work/
+graphify-out/
